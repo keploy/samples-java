@@ -1,6 +1,16 @@
 # Simple Java Dynamic Deduplication Sample
 
-This is a small plain-Java HTTP service used to smoke-test Keploy Enterprise Java dynamic deduplication on Java 8 and Java 17. It uses only JDK APIs (`com.sun.net.httpserver.HttpServer`) and does not compile against the Keploy SDK.
+This is a small plain-Java HTTP service used to smoke-test Keploy Enterprise Java dynamic deduplication on Java 8 and Java 17. It runs on embedded Tomcat (`tomcat-embed-core`) and does not compile against the Keploy SDK.
+
+## Why Embedded Tomcat (Supported Java HTTP Servers)
+
+Keploy's Java dynamic deduplication agent (`keploy-sdk` >= 2.3.x) counts HTTP request windows at the server's request entry point so background threads or post-response work cannot leak coverage between test cases. Supported Java HTTP servers are:
+
+- **Apache Tomcat** (8.5–11, including Spring Boot's default embedded Tomcat)
+- **Eclipse Jetty** (9.4–12)
+- **Undertow**
+
+Uncounted servers (such as `com.sun.net.httpserver.HttpServer`, Netty, Reactor Netty, gRPC, Vert.x, and Micronaut) fail closed with `unverified:no-server-entry` in Kubernetes dynamic dedup (`k8s-proxy`), which keeps all test cases and reports 0 duplicates rather than risking unsafe drops. This sample uses embedded Tomcat so it works out of the box with both Kubernetes (`k8s-proxy`) and CLI dynamic deduplication.
 
 The checked-in fixtures exercise `/healthz`, `/grade`, `/shipping`, `/inventory`, and `/invoice`. They intentionally contain duplicate coverage paths:
 

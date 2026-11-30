@@ -10,14 +10,26 @@
     <packaging>jar</packaging>
 
     <name>simple-java-dedup</name>
-    <description>Small plain-Java sample for Keploy dynamic deduplication smoke tests.</description>
+    <description>Small plain-Java sample on embedded Tomcat for Keploy dynamic deduplication smoke tests.</description>
 
     <properties>
         <maven.compiler.source>1.8</maven.compiler.source>
         <maven.compiler.target>1.8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <jacoco.version>0.8.12</jacoco.version>
+        <tomcat.embed.version>9.0.121</tomcat.embed.version>
     </properties>
+
+    <dependencies>
+        <!-- Embedded Tomcat 9 (Java 8+ compatible) is counted by keploy-sdk's
+             request-entry tracker (org.apache.catalina.connector.CoyoteAdapter),
+             so k8s-proxy dynamic dedup measures per-request coverage windows. -->
+        <dependency>
+            <groupId>org.apache.tomcat.embed</groupId>
+            <artifactId>tomcat-embed-core</artifactId>
+            <version>${tomcat.embed.version}</version>
+        </dependency>
+    </dependencies>
 
     <build>
         <finalName>simple-java-dedup</finalName>
@@ -39,6 +51,8 @@
                     <archive>
                         <manifest>
                             <mainClass>io.keploy.samples.simplededup.SimpleJavaDedupApplication</mainClass>
+                            <addClasspath>true</addClasspath>
+                            <classpathPrefix>lib/</classpathPrefix>
                         </manifest>
                     </archive>
                 </configuration>
@@ -48,6 +62,17 @@
                 <artifactId>maven-dependency-plugin</artifactId>
                 <version>3.6.1</version>
                 <executions>
+                    <execution>
+                        <id>copy-runtime-dependencies</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeScope>runtime</includeScope>
+                            <outputDirectory>${project.build.directory}/lib</outputDirectory>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>copy-jacoco-agent</id>
                         <phase>package</phase>
