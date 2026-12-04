@@ -10,17 +10,16 @@ Build without Keploy on the compile classpath:
 mvn -B -DskipTests clean package
 ```
 
-Build with the runtime Java agent copied into `target/keploy-sdk.jar`:
+Build with the runtime Java agent (`io.keploy:keploy-sdk >= 2.3.0`, current release `2.4.0`) copied into `target/keploy-sdk.jar`:
 
 ```bash
-mvn -B -DskipTests -Dkeploy.agent.version=2.0.6 clean package
+mvn -B -DskipTests -Dkeploy.agent.version=2.4.0 clean package
 ```
 
-Run with the agent:
+Run with only `keploy-sdk.jar` attached (`keploy-sdk.jar` bundles the JaCoCo runtime agent automatically; do not attach a separate `jacocoagent.jar`):
 
 ```bash
 java \
   -javaagent:target/keploy-sdk.jar \
-  -javaagent:target/jacocoagent.jar=destfile=/tmp/jacoco.exec \
   -jar target/dropwizard-dedup.jar server config.yml
 ```

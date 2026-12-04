@@ -21,21 +21,23 @@ The checked-in fixtures exercise `/healthz`, `/grade`, `/shipping`, `/inventory`
 
 ## Build
 
+Requires `io.keploy:keploy-sdk` `>= 2.3.0` (current release: `2.4.0`). `keploy-sdk.jar` bundles the JaCoCo runtime agent automatically — attach only `-javaagent:target/keploy-sdk.jar` and do not attach a separate `jacocoagent.jar`.
+
 ```bash
-mvn -B -DskipTests -Dkeploy.agent.version=2.0.6 clean package
+mvn -B -DskipTests -Dkeploy.agent.version=2.4.0 clean package
 ```
 
 ## Native Dedup
 
 ```bash
 keploy test \
-  -c "java -javaagent:target/keploy-sdk.jar -javaagent:target/jacocoagent.jar -jar target/simple-java-dedup.jar" \
+  -c "java -javaagent:target/keploy-sdk.jar -jar target/simple-java-dedup.jar" \
   --path . --dedup --language java --delay 1 \
   --health-url "http://127.0.0.1:8080/healthz" \
   --health-poll-timeout 30s \
   --disableMockUpload --disableReportUpload
 
-keploy dedup --path .
+keploy dedup --path . --keep 1
 ```
 
 ## Docker Dedup
@@ -50,11 +52,11 @@ keploy test \
   --health-poll-timeout 30s \
   --disableMockUpload --disableReportUpload
 
-keploy dedup --path .
+keploy dedup --path . --keep 1
 ```
 
 Keep the `-c` value as `docker compose up` so Keploy detects Docker Compose and mounts the shared `/tmp` socket volume used by Java dynamic deduplication. Pass `JAVA_VERSION`, `JAVA_DEDUP_IMAGE`, or port overrides in the shell environment instead of prefixing them inside the `-c` command.
 
 ## Expected Result
 
-All 14 replayed fixtures should pass. Dedup should retain 10 test cases and mark 4 as duplicate, with exactly one duplicate from each intentional pair listed above.
+All 14 replayed fixtures should pass. With `--keep 1`, dedup keeps 10 test cases and marks 4 as duplicates, one from each pair listed above. Without it, Keploy keeps up to 3 tests per group, so it marks none.
