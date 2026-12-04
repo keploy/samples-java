@@ -1,5 +1,6 @@
 **
 !target/simple-java-dedup.jar
+!target/lib/**
 !target/classes/**
 !target/keploy-sdk.jar
 !target/jacocoagent.jar

@@ -1,50 +1,69 @@
 package io.keploy.samples.simplededup;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
+import org.apache.catalina.Context;
+import org.apache.catalina.connector.Connector;
+import org.apache.catalina.startup.Tomcat;
 
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.Executors;
 
 public final class SimpleJavaDedupApplication {
     private SimpleJavaDedupApplication() {
     }
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws Exception {
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
-        HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
-        server.createContext("/healthz", new HealthHandler());
-        server.createContext("/grade", new GradeHandler());
-        server.createContext("/shipping", new ShippingHandler());
-        server.createContext("/inventory", new InventoryHandler());
-        server.createContext("/invoice", new InvoiceHandler());
-        server.setExecutor(Executors.newCachedThreadPool());
-        server.start();
+        Path baseDir = Files.createTempDirectory("simple-java-dedup-tomcat-");
+        Tomcat tomcat = new Tomcat();
+        tomcat.setBaseDir(baseDir.toAbsolutePath().toString());
+        tomcat.setHostname("0.0.0.0");
+
+        Connector connector = new Connector("org.apache.coyote.http11.Http11NioProtocol");
+        connector.setPort(port);
+        connector.setProperty("address", "0.0.0.0");
+        tomcat.setConnector(connector);
+
+        Context ctx = tomcat.addContext("", baseDir.toAbsolutePath().toString());
+        register(ctx, "healthz", "/healthz", new HealthHandler());
+        register(ctx, "grade", "/grade", new GradeHandler());
+        register(ctx, "shipping", "/shipping", new ShippingHandler());
+        register(ctx, "inventory", "/inventory", new InventoryHandler());
+        register(ctx, "invoice", "/invoice", new InvoiceHandler());
+
+        tomcat.start();
         System.out.println("simple-java-dedup listening on " + port);
+        tomcat.getServer().await();
     }
 
-    private static final class HealthHandler implements HttpHandler {
+    private static void register(Context ctx, String name, String path, HttpServlet servlet) {
+        Tomcat.addServlet(ctx, name, servlet);
+        ctx.addServletMappingDecoded(path, name);
+    }
+
+    private static final class HealthHandler extends HttpServlet {
         @Override
-        public void handle(HttpExchange exchange) throws IOException {
-            if (!"GET".equals(exchange.getRequestMethod())) {
-                respond(exchange, 405, "{\"error\":\"method_not_allowed\"}");
+        protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            if (!"GET".equals(req.getMethod())) {
+                respond(resp, 405, "{\"error\":\"method_not_allowed\"}");
                 return;
             }
-            respond(exchange, 200, "{\"status\":\"ok\"}");
+            respond(resp, 200, "{\"status\":\"ok\"}");
         }
     }
 
-    private static final class GradeHandler implements HttpHandler {
+    private static final class GradeHandler extends HttpServlet {
         @Override
-        public void handle(HttpExchange exchange) throws IOException {
-            Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+        protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            Map<String, String> query = parseQuery(req.getQueryString());
             int score = parseInt(query.get("score"), 0);
             String grade;
             String message;
@@ -61,14 +80,14 @@ public final class SimpleJavaDedupApplication {
                 grade = "F";
                 message = "retry";
             }
-            respond(exchange, 200, "{\"score\":" + score + ",\"grade\":\"" + grade + "\",\"message\":\"" + message + "\"}");
+            respond(resp, 200, "{\"score\":" + score + ",\"grade\":\"" + grade + "\",\"message\":\"" + message + "\"}");
         }
     }
 
-    private static final class ShippingHandler implements HttpHandler {
+    private static final class ShippingHandler extends HttpServlet {
         @Override
-        public void handle(HttpExchange exchange) throws IOException {
-            Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+        protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            Map<String, String> query = parseQuery(req.getQueryString());
             String country = query.getOrDefault("country", "US");
             int total = parseInt(query.get("total"), 0);
             String tier;
@@ -83,14 +102,14 @@ public final class SimpleJavaDedupApplication {
                 tier = "standard";
                 etaDays = 5;
             }
-            respond(exchange, 200, "{\"country\":\"" + country.toUpperCase() + "\",\"total\":" + total + ",\"tier\":\"" + tier + "\",\"etaDays\":" + etaDays + "}");
+            respond(resp, 200, "{\"country\":\"" + country.toUpperCase() + "\",\"total\":" + total + ",\"tier\":\"" + tier + "\",\"etaDays\":" + etaDays + "}");
         }
     }
 
-    private static final class InventoryHandler implements HttpHandler {
+    private static final class InventoryHandler extends HttpServlet {
         @Override
-        public void handle(HttpExchange exchange) throws IOException {
-            Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+        protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            Map<String, String> query = parseQuery(req.getQueryString());
             String sku = query.getOrDefault("sku", "BOOK-1").toUpperCase();
             int quantity = parseInt(query.get("quantity"), 1);
             String lane;
@@ -105,14 +124,14 @@ public final class SimpleJavaDedupApplication {
                 lane = "manual-review";
                 reserved = false;
             }
-            respond(exchange, 200, "{\"sku\":\"" + sku + "\",\"quantity\":" + quantity + ",\"lane\":\"" + lane + "\",\"reserved\":" + reserved + "}");
+            respond(resp, 200, "{\"sku\":\"" + sku + "\",\"quantity\":" + quantity + ",\"lane\":\"" + lane + "\",\"reserved\":" + reserved + "}");
         }
     }
 
-    private static final class InvoiceHandler implements HttpHandler {
+    private static final class InvoiceHandler extends HttpServlet {
         @Override
-        public void handle(HttpExchange exchange) throws IOException {
-            Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+        protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            Map<String, String> query = parseQuery(req.getQueryString());
             String customer = query.getOrDefault("customer", "guest").toLowerCase();
             int subtotal = parseInt(query.get("subtotal"), 0);
             int discount;
@@ -131,7 +150,7 @@ public final class SimpleJavaDedupApplication {
                 segment = "standard";
             }
             int total = subtotal - discount;
-            respond(exchange, 200, "{\"customer\":\"" + customer + "\",\"subtotal\":" + subtotal + ",\"discount\":" + discount + ",\"total\":" + total + ",\"segment\":\"" + segment + "\"}");
+            respond(resp, 200, "{\"customer\":\"" + customer + "\",\"subtotal\":" + subtotal + ",\"discount\":" + discount + ",\"total\":" + total + ",\"segment\":\"" + segment + "\"}");
         }
     }
 
@@ -171,15 +190,13 @@ public final class SimpleJavaDedupApplication {
         }
     }
 
-    private static void respond(HttpExchange exchange, int status, String body) throws IOException {
+    private static void respond(HttpServletResponse resp, int status, String body) throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().set("Content-Type", "application/json");
-        exchange.sendResponseHeaders(status, bytes.length);
-        OutputStream responseBody = exchange.getResponseBody();
-        try {
-            responseBody.write(bytes);
-        } finally {
-            responseBody.close();
-        }
+        resp.setStatus(status);
+        resp.setContentType("application/json");
+        resp.setContentLength(bytes.length);
+        OutputStream responseBody = resp.getOutputStream();
+        responseBody.write(bytes);
+        responseBody.flush();
     }
 }
