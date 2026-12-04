@@ -4,23 +4,23 @@ A Spring Boot application used by Keploy CI to validate Java dynamic deduplicati
 
 CI does not record this sample. The `keploy/` directory is checked in so the pipeline only builds the app and runs replay with `--dedup --skip-app-restart`. When the sample behavior changes, record the fixtures locally and push the updated `keploy/` files.
 
-The Keploy Java SDK is attached as a Java agent at replay time. The sample does not compile against `io.keploy:keploy-sdk` and does not import Keploy classes in application code.
+The Keploy Java SDK (`io.keploy:keploy-sdk >= 2.3.0`, current release `2.4.0`) is attached as a Java agent at replay time. The sample does not compile against `io.keploy:keploy-sdk` and does not import Keploy classes in application code.
 
-The SDK reads JaCoCo coverage in-process via `org.jacoco.agent.rt.RT.getAgent().getExecutionData(...)`, so attach both agents when running dynamic deduplication: the Keploy agent for the control/data socket protocol, and the JaCoCo agent for runtime coverage.
+`keploy-sdk.jar` bundles the JaCoCo runtime agent and starts it automatically scoped to your application classes. Attach **only** `-javaagent:target/keploy-sdk.jar`; do **not** attach a separate `-javaagent:target/jacocoagent.jar` alongside it.
 
 ## Setup
 
 ```bash
-mvn -B -DskipTests -Dkeploy.agent.version=2.0.6 clean package
+mvn -B -DskipTests -Dkeploy.agent.version=2.4.0 clean package
 ```
 
-This builds the runnable application jar, copies `target/keploy-sdk.jar`, and copies `target/jacocoagent.jar` next to it.
+This builds the runnable application jar and copies `target/keploy-sdk.jar` next to it.
 
 ## Run dedup natively
 
 ```bash
 keploy test \
-  -c "java -javaagent:target/keploy-sdk.jar -javaagent:target/jacocoagent.jar -jar target/java-dedup.jar" \
+  -c "java -javaagent:target/keploy-sdk.jar -jar target/java-dedup.jar" \
   --dedup --skip-app-restart --language java --delay 1 \
   --health-url "http://127.0.0.1:8080/healthz" \
   --health-poll-timeout 30s \
@@ -46,7 +46,7 @@ keploy dedup --path .
 ```
 
 During `keploy test`, Enterprise rewrites the Compose file and injects its own shared `/tmp` volume for the dedup control/data sockets. The base sample Compose file does not need a host `/tmp` bind mount.
-Re-run `docker compose build` whenever the jar, JaCoCo agent, or Dockerfile changes so replay uses the current image.
+Re-run `docker compose build` whenever the jar, `keploy-sdk.jar`, or Dockerfile changes so replay uses the current image.
 
 ## Run dedup with direct Docker
 
