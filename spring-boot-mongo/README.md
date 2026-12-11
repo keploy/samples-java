@@ -35,16 +35,18 @@ Follow the steps to start the application -
 
    ```bash
    git clone https://github.com/keploy/samples-java
+   cd samples-java/spring-boot-mongo
    ```
 
-2. Start the MongoDB instance:
+2. Create a Docker network and start the MongoDB instance:
 
    ```bash
-   docker run -p 27017:27017 --name spring-boot-mongo --network backend mongo
+   docker network create backend
+   docker run -d -p 27017:27017 --name spring-boot-mongo --network backend mongo
    ```
   
 3. Your application is ready to be executed!!
-   To start Keploy in record mode, in the root directory, run:
+   To start Keploy in record mode, in the `spring-boot-mongo` directory, run:
 
    ```bash
    keploy record -c "./mvnw spring-boot:run"
@@ -104,7 +106,7 @@ Follow the steps to start the application -
 
  The generated tests and mocks are stored in the `Keploy` directory in the CWD.
 
-4. To test the app, start Keploy in test mode. In the root directory, run:
+4. To test the app, start Keploy in test mode. In the `spring-boot-mongo` directory, run:
 
    ```bash
    keploy test -c "./mvnw spring-boot:run" --delay 15
