@@ -121,7 +121,7 @@ Remove-NetFirewallRule -DisplayName "Block the rates API"
 
 ## 5. Check your certificates
 
-Keploy adds no certificate to Windows or to your JDK. If you used Keploy on this PC before, run `keploy ca clean` first. Then look for one:
+Keploy adds no certificate to Windows or to your JDK. If you used Keploy on this PC before, run `keploy ca clean` first (Windows asks to confirm the removal: select **Yes**; run it from an Administrator PowerShell if you ever ran Keploy as Administrator). Then look for one:
 
 ```powershell
 Get-ChildItem Cert:\ -Recurse | Where-Object { "$($_.Subject) $($_.Issuer)" -match "Keploy" }
