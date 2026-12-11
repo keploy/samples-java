@@ -10,12 +10,12 @@ You record three requests, then replay them without the exchange-rate API. You n
 > [!NOTE]
 > This walkthrough is for local testing. To record production traffic, use Keploy's [live recording agents](https://keploy.io/docs/traffic-replay/quickstart/kubernetes/) (k8s-proxy), which come with complete orchestration.
 
-The steps are for Windows 10 or 11, in an ordinary PowerShell window.
+The steps are for Windows 10 (version 1809 or later), Windows 11, or Windows Server 2019 or later (64-bit x64), in an ordinary PowerShell window.
 
 ## Before you start
 
-- [Keploy for Windows](https://keploy.io/docs/installation/windows-installation/)
-- JDK 21, with `java` and `keytool` on your `Path`
+- [Keploy for Windows](https://keploy.io/docs/installation/windows-installation/) (3.13.0 or later)
+- JDK 21 to build this Spring Boot 4 sample, with `java` and `keytool` on your `Path` (your own Java apps can run on Java 8 or later)
 
 Then get the app:
 
@@ -32,7 +32,7 @@ This is the app's own development certificate:
 keytool -genkeypair -alias orders -keyalg RSA -dname CN=localhost -ext SAN=dns:localhost -validity 365 -keystore orders-dev.p12 -storepass changeit
 ```
 
-Save its public half too. `curl.exe` and Keploy use it to check that they are talking to your app:
+Save its public certificate too. `curl.exe` uses it in step 3 to verify that it is talking to your app:
 
 ```powershell
 keytool -exportcert -rfc -alias orders -keystore orders-dev.p12 -storepass changeit -file orders-dev.pem
@@ -76,7 +76,7 @@ You'll see each order in the answers, at today's rates:
 🟠 Keploy has captured test cases for the user's application.  {..., "testcase name": "get-orders-by-id-1"}
 ```
 
-Press **Ctrl+C** in the first window to stop recording. You now have:
+Press **Ctrl+C** in the first window to stop recording. Keploy forwards Ctrl+C directly to the JVM inside its own pseudo console so the app shuts down cleanly. You now have:
 
 ```text
 keploy\test-set-0\
@@ -89,10 +89,10 @@ keploy\test-set-0\
 ## 4. Replay
 
 ```powershell
-keploy test -c "java -jar target\orders.jar" --delay 10 --app-ca orders-dev.pem
+keploy test -c "java -jar target\orders.jar" --delay 10
 ```
 
-Keploy starts the app, sends it the recorded requests over HTTPS, and answers its calls to the exchange-rate API from the recording. `--app-ca` names the app's certificate, so that Keploy checks it as `curl.exe` did.
+Keploy starts the app, sends it the recorded requests over HTTPS, and answers its calls to the exchange-rate API from the recording. Because Keploy verifies through Windows that the connection belongs to the app it launched, you don't need `--app-ca` for apps Keploy starts (pass `--app-ca orders-dev.pem` only when replaying against an already-running HTTPS app Keploy didn't start).
 
 ```text
 Testrun passed for testcase with id: "post-orders-1"
