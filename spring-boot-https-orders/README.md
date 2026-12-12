@@ -5,7 +5,7 @@ A small Spring Boot app to record and replay on your own machine with [Keploy](h
 - **Incoming:** it serves HTTPS on `https://localhost:8443`, with a development certificate you make yourself.
 - **Outgoing:** it prices each order with today's exchange rate, which it fetches over HTTPS (HTTP/2) with the JDK's `HttpClient`.
 
-You record three requests passively (no proxy, no certificate, no CA environment variables), then replay them without the exchange-rate API. You never install or trust a Keploy certificate.
+You record three requests passively (no proxy redirection, no certificate added to Windows or your JDK), then replay them without the exchange-rate API. You never install or trust a Keploy certificate.
 
 > [!NOTE]
 > This walkthrough is for local testing. To record production traffic, use Keploy's [live recording agents](https://keploy.io/docs/traffic-replay/quickstart/kubernetes/) (k8s-proxy), which come with complete orchestration.
@@ -132,7 +132,7 @@ Neither prints anything.
 
 ## How it works
 
-While you record a Java app (from Keploy 3.13.1), Keploy captures traffic passively inside the app's own process with no proxy, no connection redirection, no Keploy certificate, and no CA environment variables. Your clients talk directly to your app with its own certificate, and your app talks directly to the real API.
+While you record a Java app (from Keploy 3.13.1), Keploy captures traffic passively inside the app's own process: none of the app's connections are routed through a proxy or redirected, and Keploy adds no certificate to Windows or your JDK and no truststore to `JAVA_TOOL_OPTIONS`. Your clients talk directly to your app with its own certificate, and your app talks directly to the real API.
 
 While you replay (`keploy test`), Keploy starts the app, verifies through Windows that the HTTPS connection belongs to the app it launched and trusts its certificate automatically, and answers outgoing calls from the recording. Only the app that Keploy started trusts the replay certificate, and Keploy makes a new one for every run.
 
