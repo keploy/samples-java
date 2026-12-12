@@ -16,6 +16,9 @@ on:
       - '.github/workflows/spring-boot-https-orders.yml'
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+
 concurrency:
   group: spring-boot-https-orders-${{ github.ref }}
   cancel-in-progress: true
