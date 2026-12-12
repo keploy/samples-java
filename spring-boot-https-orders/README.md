@@ -92,7 +92,7 @@ keploy\test-set-0\
 keploy test -c "java -jar target\orders.jar" --delay 10
 ```
 
-Keploy starts the app, sends it the recorded requests over HTTPS, and answers its calls to the exchange-rate API from the recording. Because Keploy verifies through Windows that the connection belongs to the app it launched, you don't need `--app-ca` for apps Keploy starts (pass `--app-ca orders-dev.pem` only when replaying against an already-running HTTPS app Keploy didn't start).
+Keploy starts the app, sends it the recorded requests over HTTPS, and answers its calls to the exchange-rate API from the recording. Keploy verifies through Windows that the HTTPS connection belongs to the app it launched and trusts its certificate automatically.
 
 ```text
 Testrun passed for testcase with id: "post-orders-1"
@@ -138,7 +138,7 @@ While you replay, the app connects to Keploy instead of the real API. Only the a
 
 ## On Linux
 
-The app builds and runs the same way: use `./mvnw -q package`, `java -jar target/orders.jar`, and `curl` in place of `curl.exe`.
+Use `./mvnw -q package`, `java -jar target/orders.jar`, and `curl` in place of `curl.exe`. To record incoming HTTPS on Linux, pass `--low-latency` on `keploy record` (for example `keploy record -c "java -jar target/orders.jar" --low-latency --disableAutoReplay`; Keploy uses eBPF on Linux and asks for `sudo`).
 
 ---
 
