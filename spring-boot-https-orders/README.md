@@ -5,7 +5,7 @@ A small Spring Boot app to record and replay on your own machine with [Keploy](h
 - **Incoming:** it serves HTTPS on `https://localhost:8443`, with a development certificate you make yourself.
 - **Outgoing:** it prices each order with today's exchange rate, which it fetches over HTTPS (HTTP/2) with the JDK's `HttpClient`.
 
-You record three requests, then replay them without the exchange-rate API. You never install or trust a Keploy certificate.
+You record three requests passively (no proxy, no certificate, no CA environment variables), then replay them without the exchange-rate API. You never install or trust a Keploy certificate.
 
 > [!NOTE]
 > This walkthrough is for local testing. To record production traffic, use Keploy's [live recording agents](https://keploy.io/docs/traffic-replay/quickstart/kubernetes/) (k8s-proxy), which come with complete orchestration.
@@ -14,7 +14,7 @@ The steps are for Windows 10 (version 1809 or later), Windows 11, or Windows Ser
 
 ## Before you start
 
-- [Keploy for Windows](https://keploy.io/docs/installation/windows-installation/) (3.13.0 or later)
+- [Keploy for Windows](https://keploy.io/docs/installation/windows-installation/) (3.13.1 or later)
 - JDK 21 to build this Spring Boot 4 sample, with `java` and `keytool` on your `Path` (your own Java apps can run on Java 8 or later)
 
 Then get the app:
@@ -89,7 +89,7 @@ keploy\test-set-0\
 ## 4. Replay
 
 ```powershell
-keploy test -c "java -jar target\orders.jar" --delay 10
+keploy test -c "java -jar target\orders.jar"
 ```
 
 Keploy starts the app, sends it the recorded requests over HTTPS, and answers its calls to the exchange-rate API from the recording. Keploy verifies through Windows that the HTTPS connection belongs to the app it launched and trusts its certificate automatically.
@@ -132,9 +132,9 @@ Neither prints anything.
 
 ## How it works
 
-While you record, Keploy reads each request and response inside the app's own process and passes the TLS connections through unopened. Your clients see your app's certificate, and your app sees the real API's.
+While you record a Java app (from Keploy 3.13.1), Keploy captures traffic passively inside the app's own process with no proxy, no connection redirection, no Keploy certificate, and no CA environment variables. Your clients talk directly to your app with its own certificate, and your app talks directly to the real API.
 
-While you replay, the app connects to Keploy instead of the real API. Only the app that Keploy started trusts the certificate it sees there, and that certificate is made new for every run.
+While you replay (`keploy test`), Keploy starts the app, verifies through Windows that the HTTPS connection belongs to the app it launched and trusts its certificate automatically, and answers outgoing calls from the recording. Only the app that Keploy started trusts the replay certificate, and Keploy makes a new one for every run.
 
 ## On Linux
 
