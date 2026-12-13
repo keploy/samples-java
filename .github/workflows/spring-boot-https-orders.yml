@@ -1,0 +1,80 @@
+# spring-boot-https-orders sample CI — build + HTTPS smoke test.
+#
+# Scoped with `paths:` to this sample only, so unrelated samples don't pay for
+# it (same convention as spring-boot-product-catalog.yml).
+name: spring-boot-https-orders sample
+
+on:
+  pull_request:
+    paths:
+      - 'spring-boot-https-orders/**'
+      - '.github/workflows/spring-boot-https-orders.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'spring-boot-https-orders/**'
+      - '.github/workflows/spring-boot-https-orders.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spring-boot-https-orders-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-smoke:
+    name: build and smoke (JDK 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build with Maven
+        working-directory: spring-boot-https-orders
+        run: ./mvnw -B -q package
+
+      - name: Generate dev certificate and run HTTPS smoke requests
+        working-directory: spring-boot-https-orders
+        run: |
+          set -Eeuo pipefail
+          keytool -genkeypair -alias orders -keyalg RSA -dname CN=localhost \
+            -ext SAN=dns:localhost -validity 365 \
+            -keystore orders-dev.p12 -storepass changeit
+          keytool -exportcert -rfc -alias orders \
+            -keystore orders-dev.p12 -storepass changeit -file orders-dev.pem
+
+          java -jar target/orders.jar > app.log 2>&1 &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true; wait "$APP_PID" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 60); do
+            if grep -q "Started OrdersApplication" app.log; then break; fi
+            sleep 0.5
+          done
+          grep -q "Started OrdersApplication" app.log || { cat app.log; exit 1; }
+
+          c1=$(curl -fsS -o resp1.json -w '%{http_code}' --cacert orders-dev.pem \
+            https://localhost:8443/orders -H "Content-Type: application/json" -d "@requests/keyboard-eur.json")
+          [ "$c1" = "201" ] || { echo "expected 201, got $c1"; cat resp1.json app.log; exit 1; }
+
+          c2=$(curl -fsS -o resp2.json -w '%{http_code}' --cacert orders-dev.pem \
+            https://localhost:8443/orders -H "Content-Type: application/json" -d "@requests/monitor-gbp.json")
+          [ "$c2" = "201" ] || { echo "expected 201, got $c2"; cat resp2.json app.log; exit 1; }
+
+          c3=$(curl -fsS -o resp3.json -w '%{http_code}' --cacert orders-dev.pem \
+            https://localhost:8443/orders/1)
+          [ "$c3" = "200" ] || { echo "expected 200, got $c3"; cat resp3.json app.log; exit 1; }
+
+          c404=$(curl -s -o /dev/null -w '%{http_code}' --cacert orders-dev.pem \
+            https://localhost:8443/orders/99)
+          [ "$c404" = "404" ] || { echo "expected 404, got $c404"; cat app.log; exit 1; }
+          echo "OK — HTTPS POST/GET/404 smoke checks passed."
