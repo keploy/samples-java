@@ -15,7 +15,7 @@ curl -sSL https://keploy.io/install.sh | bash
 Verify the installation:
 
 ```bash
-keploy version
+keploy --version
 ```
 
 ---
@@ -155,8 +155,7 @@ java -jar target/spring-petclinic-rest-3.0.2.jar \
 Record traffic while interacting with the UI:
 
 ```bash
-SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/petclinic \
-keploy record -c "java -jar target/spring-petclinic-rest-3.0.2.jar --spring.profiles.active=postgresql,spring-data-jpa,seed"
+keploy record -c "java -jar target/spring-petclinic-rest-3.0.2.jar --spring.profiles.active=postgresql,spring-data-jpa,seed --spring.datasource.url=jdbc:postgresql://localhost:5432/petclinic"
 ```
 
 Keploy saves recorded test cases and database mocks under `./keploy/`.
@@ -164,8 +163,7 @@ Keploy saves recorded test cases and database mocks under `./keploy/`.
 Replay recorded test cases (PostgreSQL can even be stopped):
 
 ```bash
-SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/petclinic \
-keploy test -c "java -jar target/spring-petclinic-rest-3.0.2.jar --spring.profiles.active=postgresql,spring-data-jpa,seed" --delay 20
+keploy test -c "java -jar target/spring-petclinic-rest-3.0.2.jar --spring.profiles.active=postgresql,spring-data-jpa,seed --spring.datasource.url=jdbc:postgresql://localhost:5432/petclinic" --delay 20
 ```
 
 ---
@@ -186,11 +184,11 @@ docker compose up --build
 To record and replay with Keploy using Docker Compose:
 
 ```bash
-keploy record -c "docker compose up" --containerName javaApp --buildDelay 100s
+keploy record -c "docker compose up" --containerName javaApp --buildDelay 100
 ```
 
 ```bash
-keploy test -c "docker compose up" --containerName javaApp --buildDelay 50s --delay 20
+keploy test -c "docker compose up" --containerName javaApp --buildDelay 50 --delay 20
 ```
 
 - `--delay` is how long Keploy waits for the application to accept requests before running tests.

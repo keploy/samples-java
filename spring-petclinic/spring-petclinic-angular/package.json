@@ -44,6 +44,7 @@
     "@angular/cli": "~16.2.16",
     "@angular/compiler-cli": "16.2.1",
     "@angular/language-service": "16.2.1",
+    "@playwright/test": "^1.52.0",
     "@types/jasmine": "~3.6.0",
     "@types/jasminewd2": "~2.0.2",
     "@types/node": "^12.11.1",

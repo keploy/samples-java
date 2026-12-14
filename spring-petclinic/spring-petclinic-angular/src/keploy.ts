@@ -7,6 +7,7 @@ async function startCapture(): Promise<void> {
 
   if (
     typeof navigator !== 'undefined' &&
+    typeof window !== 'undefined' &&
     navigator.webdriver &&
     !(window as unknown as { __KEPLOY_ALLOW_WEBDRIVER__?: boolean })
       .__KEPLOY_ALLOW_WEBDRIVER__

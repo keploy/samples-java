@@ -19,11 +19,12 @@ Verify these tools before starting:
 | Maven | 3.8+ (only if not using Docker) | `mvn -v` |
 | Docker | Docker Desktop 4.25+ or Docker Engine (optional, for Postgres) | `docker --version` |
 | Google Chrome / Chromium | Recent stable (disable Do Not Track / Global Privacy Control for recording) | — |
-| Playwright Chromium | Installed once before first `keploy ui run` | `npx playwright --version` |
+| Playwright Chromium | Installed once via `npx playwright install chromium` after `npm install` (`@playwright/test` is included in `devDependencies`) | `npx --no-install playwright --version` |
 
-> **macOS note:** Install JDK 17, Maven, and Node 20 with Homebrew if needed:
+> **macOS note:** Install JDK 17, Maven, and Node 20 with Homebrew if needed (Homebrew's `openjdk@17` is keg-only, so add it to `PATH`; macOS commands below follow BSD syntax and were verified on Linux):
 > ```bash
 > brew install openjdk@17 maven node@20
+> export PATH="$(brew --prefix openjdk@17)/bin:$PATH"
 > ```
 > **Linux (Debian/Ubuntu) note:**
 > ```bash
@@ -49,7 +50,7 @@ keploy --version
 Expected output:
 
 ```text
-Keploy 3.13.1 ...
+Keploy 3.13.1
 ```
 
 Sign in to Keploy Console (opens browser authentication or sets up your token):
@@ -155,7 +156,7 @@ Expected output (~10s):
 ** Angular Live Development Server is listening on localhost:4200, open your browser on http://localhost:4200/ **
 ```
 
-> **Note:** `tsconfig.json` temporarily sets `"skipLibCheck": true` while `@keploy/capture-sdk@3.5.0` ships a `.d.ts` fix in `3.5.1`. In Chrome DevTools you may also see one non-fatal `KUI_E_BODY_WORKER_UNAVAILABLE` warning in Angular 16 — capture safely falls back to main-thread redaction for payloads up to 64 KiB.
+> **Note:** `src/tsconfig.app.json` temporarily sets `"skipLibCheck": true` while `@keploy/capture-sdk@3.5.0` ships a `.d.ts` fix in `3.5.1`. In Chrome DevTools you may also see one non-fatal `KUI_E_BODY_WORKER_UNAVAILABLE` warning in Angular 16 — capture safely falls back to main-thread redaction for payloads up to 64 KiB.
 
 ---
 
@@ -202,10 +203,10 @@ Expected output (~6–12 seconds):
 
 - Each selected journey replays in headless Chromium against `http://localhost:4200` with zero calls reaching the stopped Java backend.
 - All journeys report **PASSED** with `exit 0`.
-- Keploy prints the Console run URL (`https://app.keploy.io/ui-testing/runs/<run-id>`) and writes local artifacts to `.keploy-ui-results/`:
+- Keploy prints a JSON summary naming `.keploy-ui-results/verdict-document.json` and a status line `keploy ui run: run <run-id>: passed; ... (exit 0)` (open `https://app.keploy.io/ui-testing/runs/<run-id>` in Keploy Console to inspect the run in the dashboard), and writes local artifacts to `.keploy-ui-results/`:
   - `.keploy-ui-results/verdict-document.json` — full verdict, mock ledger, and timing per journey
   - `.keploy-ui-results/playwright-report.json` — raw Playwright execution report
-  - `.keploy-ui-results/screenshots/*.png` — step-by-step screenshots
+  - `.keploy-ui-results/screenshots/*.png` — end-state viewport screenshot per journey (pass `--step-screenshots` for per-step screenshots)
 
 Inspect the local verdict and screenshots:
 
@@ -242,7 +243,7 @@ keploy ui run \
 Expected output:
 
 - `keploy ui run` exits with non-zero status (`1`).
-- The **Add Owner** journey **FAILS** at the exact submit-button step (`STEP_FAILED`), while unaffected journeys (**Browse Owners**, **Vets / Pet Types / Specialties**) stay **PASSED**.
+- The **Add Owner** journey **FAILS** at the exact submit-button step (`STEP_FAILED`), while other selected journeys remain **PASSED**.
 - Inspect the machine-readable diagnosis and failing screenshot:
 
 ```bash
