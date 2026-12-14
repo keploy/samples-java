@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS vets (
 
 CREATE INDEX IF NOT EXISTS idx_vets_last_name ON vets (last_name);
 
-ALTER SEQUENCE vets_id_seq RESTART WITH 100;
+SELECT setval('vets_id_seq', GREATEST(100, COALESCE((SELECT MAX(id) FROM vets), 0)));
 
 
 CREATE TABLE IF NOT EXISTS specialties (
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS specialties (
 
 CREATE INDEX IF NOT EXISTS idx_specialties_name ON specialties (name);
 
-ALTER SEQUENCE specialties_id_seq RESTART WITH 100;
+SELECT setval('specialties_id_seq', GREATEST(100, COALESCE((SELECT MAX(id) FROM specialties), 0)));
 
 
 CREATE TABLE IF NOT EXISTS vet_specialties (
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS types (
 
 CREATE INDEX IF NOT EXISTS idx_types_name ON types (name);
 
-ALTER SEQUENCE types_id_seq RESTART WITH 100;
+SELECT setval('types_id_seq', GREATEST(100, COALESCE((SELECT MAX(id) FROM types), 0)));
 
 CREATE TABLE IF NOT EXISTS owners (
   id SERIAL,
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS owners (
 
 CREATE INDEX IF NOT EXISTS idx_owners_last_name ON owners (last_name);
 
-ALTER SEQUENCE owners_id_seq RESTART WITH 100;
+SELECT setval('owners_id_seq', GREATEST(100, COALESCE((SELECT MAX(id) FROM owners), 0)));
 
 
 CREATE TABLE IF NOT EXISTS pets (
@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS pets (
 
 CREATE INDEX IF NOT EXISTS idx_pets_name ON pets (name);
 
-ALTER SEQUENCE pets_id_seq RESTART WITH 100;
+SELECT setval('pets_id_seq', GREATEST(100, COALESCE((SELECT MAX(id) FROM pets), 0)));
 
 
 CREATE TABLE IF NOT EXISTS visits (
@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS visits (
   CONSTRAINT pk_visits PRIMARY KEY (id)
 );
 
-ALTER SEQUENCE visits_id_seq RESTART WITH 100;
+SELECT setval('visits_id_seq', GREATEST(100, COALESCE((SELECT MAX(id) FROM visits), 0)));
 
 CREATE TABLE IF NOT EXISTS users (
   username VARCHAR(20) NOT NULL ,
@@ -95,8 +95,8 @@ CREATE TABLE IF NOT EXISTS roles (
   username varchar(20) NOT NULL,
   role varchar(20) NOT NULL,
   CONSTRAINT pk_roles PRIMARY KEY (id),
+  CONSTRAINT uni_username_role UNIQUE (role, username),
   FOREIGN KEY (username) REFERENCES users (username)
 );
 
-ALTER TABLE roles ADD CONSTRAINT uni_username_role UNIQUE (role,username);
-ALTER SEQUENCE roles_id_seq RESTART WITH 100;
+SELECT setval('roles_id_seq', GREATEST(100, COALESCE((SELECT MAX(id) FROM roles), 0)));

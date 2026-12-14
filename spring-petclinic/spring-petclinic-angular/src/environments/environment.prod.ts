@@ -22,5 +22,7 @@
 
 export const environment = {
   production: true,
-  REST_API_URL: 'http://localhost:9966/petclinic/api/'
+  REST_API_URL: 'http://localhost:9966/petclinic/api/',
+  KEPLOY_INGEST_ENDPOINT: 'https://api.keploy.io/ui/v1/ingest',
+  KEPLOY_INGEST_KEY: ''
 };
