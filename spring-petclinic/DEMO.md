@@ -19,9 +19,9 @@ Verify these tools before starting:
 | Maven | 3.8+ (only if not using Docker) | `mvn -v` |
 | Docker | Docker Desktop 4.25+ or Docker Engine (optional, for Postgres) | `docker --version` |
 | Google Chrome / Chromium | Recent stable (disable Do Not Track / Global Privacy Control for recording) | — |
-| Playwright | Installed once via `npx` or project devDependency | `npx playwright --version` |
+| Playwright Chromium | Installed once before first `keploy ui run` | `npx playwright --version` |
 
-> **macOS note:** Install JDK 17 and Node 20 with Homebrew if needed:
+> **macOS note:** Install JDK 17, Maven, and Node 20 with Homebrew if needed:
 > ```bash
 > brew install openjdk@17 maven node@20
 > ```
@@ -34,7 +34,7 @@ Verify these tools before starting:
 
 ## Step 1 — Install Keploy CLI (`v3.13.1+`) (~20s)
 
-Run on macOS or Linux:
+Run on macOS or Linux (append `-s -- -noRoot` if you prefer a user-local install without `sudo`):
 
 ```bash
 curl -sSL https://keploy.io/install.sh | bash
@@ -43,7 +43,7 @@ curl -sSL https://keploy.io/install.sh | bash
 Verify the version:
 
 ```bash
-keploy version
+keploy --version
 ```
 
 Expected output:
@@ -125,6 +125,12 @@ cd samples-java/spring-petclinic/spring-petclinic-angular
 npm install
 ```
 
+Install Playwright's Chromium browser once if you have not run Playwright on this machine before:
+
+```bash
+npx playwright install chromium
+```
+
 Paste your ingest key into `src/environments/environment.ts` (one-line edit; leave `KEPLOY_INGEST_ENDPOINT` as-is on Keploy Cloud):
 
 ```ts
@@ -149,27 +155,39 @@ Expected output (~10s):
 ** Angular Live Development Server is listening on localhost:4200, open your browser on http://localhost:4200/ **
 ```
 
+> **Note:** `tsconfig.json` temporarily sets `"skipLibCheck": true` while `@keploy/capture-sdk@3.5.0` ships a `.d.ts` fix in `3.5.1`. In Chrome DevTools you may also see one non-fatal `KUI_E_BODY_WORKER_UNAVAILABLE` warning in Angular 16 — capture safely falls back to main-thread redaction for payloads up to 64 KiB.
+
 ---
 
 ## Step 6 — Record Real User Journeys in Chrome (~2 min)
 
 1. Open `http://localhost:4200` in Chrome (standard window with Do Not Track / Global Privacy Control off).
-2. Open DevTools → **Console** and confirm capture started:
+2. Open DevTools → **Console** and confirm capture started, and note each `<session-id>`:
    ```text
    [petclinic] Keploy UI capture is recording session <session-id>
    ```
-3. Perform 2–3 core clinic journeys (open a fresh tab or reload between distinct journeys so each produces a clean session):
-   - **Browse & Inspect Owners:** Click **Owners → Search** → click **George Franklin** to open owner details and view his pets.
-   - **Browse Veterinarians & Pet Types:** Click **Veterinarians → All** → click **Pet Types** → click **Specialties**.
-   - **Add a New Owner:** Click **Owners → Add New** → enter First Name (`Jane`), Last Name (`Doe`), Address (`123 Oak St`), City (`Madison`), Telephone (`6085551234`) → click **Add Owner**.
-4. Wait ~5–10 seconds for the final SDK batch (`POST /ui/v1/ingest` → `200`) to flush.
-5. In Keploy Console under **UI Testing → UI Flows**, confirm your sessions arrived and click **Generate Journey Plan** (or wait for the plan to build).
+3. Record 3 clean journeys (open a fresh tab or hard-reload between journeys so each gets its own `<session-id>`):
+   - **Journey 1 — Browse Owners & Inspect Owner Detail:** Click **Owners → Search** → click **Find Owner** (leave Last name blank) → click **George Franklin** to open his detail page and view his pet Leo.
+   - **Journey 2 — Add a New Owner:** Click **Owners → Add New** → enter First Name (`Jane`), Last Name (`Doe`), Address (`123 Oak St`), City (`Madison`), Telephone (`6085551234`) → click **Add Owner**.
+   - **Journey 3 — Browse Veterinarians, Pet Types & Specialties:** Click **Veterinarians → All** → click **Pet Types** → click **Specialties**.
+   *(Other verified deterministic journeys: **Edit Owner** and **Add Pet** on George Franklin with the Angular Material datepicker and pet-type dropdown.)*
+   > **Current caveat on `@keploy/capture-sdk@3.5.0`:** Leave the **Last name** search box blank on the Owners search page during this demo (masked search query-parameter linking in Angular 16 is being fixed in the next SDK release).
+4. Wait ~5 seconds for the final `POST /ui/v1/ingest` (`200`) batch to flush, then **complete each session immediately** so flow extraction runs right away (instead of waiting for the 30-minute idle timeout):
+   ```bash
+   curl -sS -X POST "https://api.keploy.io/ui/v1/sessions/<session-id>/complete" \
+     -H "X-Keploy-Ingest-Key: kep_YOUR_INGEST_KEY"
+   ```
+5. Check extraction and journey plan readiness from your terminal (or refresh Keploy Console → **UI Testing → UI Flows**):
+   ```bash
+   keploy ui status --app <app-id>
+   ```
+   Wait until `keploy ui status` reports `FLOWS_READY` with runnable journeys (~10–15 seconds).
 
 ---
 
-## Step 7 — Replay Journeys with `keploy ui run` (No Backend Needed!) (~30–60s)
+## Step 7 — Replay Journeys with `keploy ui run` (No Backend Needed!) (~15–30s)
 
-You can now **stop the Spring Boot backend** (`Ctrl+C` in the backend terminal) to demonstrate that UI replay answers every API call from the recorded session mocks.
+You can now **stop the Spring Boot backend** (`Ctrl+C` in the backend terminal) to prove that UI replay serves every API call from the recorded session mocks.
 
 Keep `npm run start` (`http://localhost:4200`) running, and in `spring-petclinic-angular` run:
 
@@ -180,34 +198,36 @@ keploy ui run \
   --screenshots
 ```
 
-Expected output:
+Expected output (~6–12 seconds):
 
-- Each journey in the plan replays in headless Chromium against `http://localhost:4200`.
-- All recorded journeys report **PASS** with `exit 0`.
-- Verdict JSON and Playwright HTML report are written to `.keploy-ui-results/`.
+- Each selected journey replays in headless Chromium against `http://localhost:4200` with zero calls reaching the stopped Java backend.
+- All journeys report **PASSED** with `exit 0`.
+- Keploy prints the Console run URL (`https://app.keploy.io/ui-testing/runs/<run-id>`) and writes local artifacts to `.keploy-ui-results/`:
+  - `.keploy-ui-results/verdict-document.json` — full verdict, mock ledger, and timing per journey
+  - `.keploy-ui-results/playwright-report.json` — raw Playwright execution report
+  - `.keploy-ui-results/screenshots/*.png` — step-by-step screenshots
 
-Open the HTML report:
+Inspect the local verdict and screenshots:
 
 ```bash
-# macOS
-open .keploy-ui-results/playwright-report/index.html
-
-# Linux
-xdg-open .keploy-ui-results/playwright-report/index.html
+cat .keploy-ui-results/verdict-document.json
+ls -la .keploy-ui-results/screenshots/
 ```
+
+> **Console tip:** After `keploy ui run` finishes, refresh the Console page (`Cmd+R` / `Ctrl+R`) to view the completed test run and step verdicts.
 
 ---
 
 ## Step 8 — Introduce a 1-Line Regression and Watch Keploy Catch It (~30s)
 
-Break the **Owners** table in `src/app/owners/owner-list/owner-list.component.html` (line 44) by changing `*ngIf="owners"` to `*ngIf="false"` (or disable **Add Owner** in `src/app/owners/owner-add/owner-add.component.html` line 77 by changing `[disabled]="!ownerForm.valid"` to `[disabled]="true"`):
+Rename the submit button text in `src/app/owners/owner-add/owner-add.component.html` from `Add Owner` to `Create Owner Account`:
 
 ```bash
 # macOS (BSD sed)
-sed -i '' 's/\*ngIf="owners"/*ngIf="false"/' src/app/owners/owner-list/owner-list.component.html
+sed -i '' 's/>Add Owner</>Create Owner Account</' src/app/owners/owner-add/owner-add.component.html
 
 # Linux (GNU sed)
-sed -i 's/\*ngIf="owners"/*ngIf="false"/' src/app/owners/owner-list/owner-list.component.html
+sed -i 's/>Add Owner</>Create Owner Account</' src/app/owners/owner-add/owner-add.component.html
 ```
 
 Angular dev server recompiles automatically (~2s). Re-run:
@@ -221,17 +241,31 @@ keploy ui run \
 
 Expected output:
 
-- Affected owner journeys **FAIL** (non-zero exit code) with the exact failing step and screenshot captured in `.keploy-ui-results/`.
-- Unaffected journeys (such as Veterinarians / Pet Types) continue to **PASS**, pinpointing the exact regression.
+- `keploy ui run` exits with non-zero status (`1`).
+- The **Add Owner** journey **FAILS** at the exact submit-button step (`STEP_FAILED`), while unaffected journeys (**Browse Owners**, **Vets / Pet Types / Specialties**) stay **PASSED**.
+- Inspect the machine-readable diagnosis and failing screenshot:
+
+```bash
+keploy ui explain --app <app-id>
+ls -la .keploy-ui-results/screenshots/
+```
 
 ---
 
-## Step 9 — Reset Cleanly (~5s)
+## Step 9 — Reset Cleanly and Confirm Back to Green (~15s)
 
-Revert the regression and any local ingest key edit:
+Revert the 1-line regression:
 
 ```bash
-git checkout -- src/app/owners/owner-list/owner-list.component.html src/environments/environment.ts
+git checkout -- src/app/owners/owner-add/owner-add.component.html
+```
+
+Re-run `keploy ui run --app <app-id> --base-url http://localhost:4200` to confirm all journeys return to **PASSED** (`exit 0`).
+
+When you are finished with the demo, remove the local ingest key edit and generated artifacts:
+
+```bash
+git checkout -- src/environments/environment.ts
 rm -rf .keploy-ui-tests .keploy-ui-results
 ```
 
@@ -246,8 +280,8 @@ docker compose down -v
 
 ## What to Show (5-Minute Talk Track)
 
-1. **Zero-friction setup (30s):** Show `src/keploy.ts` — a single `KeployCapture.init()` call with `privacyMode: 'balanced'` and no manual test scripts written.
-2. **Real traffic capture (60s):** Click through PetClinic in Chrome with DevTools open showing `[petclinic] Keploy UI capture is recording session ...` and `POST /ui/v1/ingest` returning `200`.
-3. **Auto-discovered journeys (60s):** Switch to Keploy Console and show the recorded sessions grouped into ranked user journeys by real session share.
-4. **Backend-free deterministic replay (60s):** Stop the Java backend completely, run `keploy ui run --app <app-id> --base-url http://localhost:4200`, and show all journeys passing with API calls served from recorded mocks.
-5. **Instant regression detection (60s):** Apply the 1-line template bug, re-run `keploy ui run`, open the HTML report + screenshot showing the exact broken step, then `git checkout` back to green.
+1. **Zero-friction setup (30s):** Show `src/keploy.ts` — a single `KeployCapture.init()` call with `privacyMode: 'balanced'` and zero manually authored test scripts.
+2. **Real traffic capture (60s):** Click through PetClinic in Chrome with DevTools open showing `[petclinic] Keploy UI capture is recording session ...` and `POST /ui/v1/ingest` returning `200`, then complete the sessions via `POST /ui/v1/sessions/<id>/complete`.
+3. **Auto-discovered journeys (60s):** Open Keploy Console (`UI Testing → Journeys`) and show the recorded sessions grouped into ranked user journeys by session share.
+4. **Backend-free deterministic replay (60s):** Stop the Java backend completely, run `keploy ui run --app <app-id> --base-url http://localhost:4200 --screenshots`, and show all journeys passing in ~10s with API calls served from recorded mocks (and show `.keploy-ui-results/screenshots/`).
+5. **Instant regression detection (60s):** Apply the 1-line button rename in `owner-add.component.html`, re-run `keploy ui run`, show the exact failing step via `keploy ui explain` and Keploy Console, then `git checkout` back to green.
