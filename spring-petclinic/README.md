@@ -23,7 +23,7 @@ keploy --version
 ## Setup the Frontend (`spring-petclinic-angular`)
 
 Prerequisites:
-- Node.js 20 LTS (or Node 18+) and npm
+- Node.js 20.19+ or 22.12+ (LTS) and npm
 
 ```bash
 git clone https://github.com/keploy/samples-java.git
@@ -65,7 +65,7 @@ npx ng build --configuration production
 
 ### Replay Recorded UI Journeys with Keploy
 
-Once you have recorded sessions and generated a journey plan in the Keploy Console, replay those journeys against your local Angular server with no backend required:
+Install Playwright's Chromium browser once (`npx playwright install --with-deps chromium` on Linux, or `npx playwright install chromium` on macOS). Once you have recorded sessions and generated a journey plan in the Keploy Console, replay those journeys against your local Angular server with no backend required:
 
 ```bash
 keploy ui run --app <app-id> --base-url http://localhost:4200

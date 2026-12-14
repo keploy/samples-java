@@ -5,6 +5,11 @@ async function startCapture(): Promise<void> {
   const endpoint = environment.KEPLOY_INGEST_ENDPOINT;
   const apiKey = environment.KEPLOY_INGEST_KEY;
 
+  // Temporary workaround for keploy CLI <= 3.13.1: replay-runtime currently
+  // denies the SDK's own POST /ui/v1/ingest during `keploy ui run` unless
+  // capture is skipped under automated replay browsers. Remove once the
+  // replay-runtime ingest-ignore fix ships. For headless CI capture-health
+  // checks, set `window.__KEPLOY_ALLOW_WEBDRIVER__ = true` before boot.
   if (
     typeof navigator !== 'undefined' &&
     typeof window !== 'undefined' &&
@@ -12,6 +17,9 @@ async function startCapture(): Promise<void> {
     !(window as unknown as { __KEPLOY_ALLOW_WEBDRIVER__?: boolean })
       .__KEPLOY_ALLOW_WEBDRIVER__
   ) {
+    console.info(
+      '[petclinic] Keploy UI capture skipped under automated browser (set window.__KEPLOY_ALLOW_WEBDRIVER__ = true to enable)'
+    );
     return;
   }
 

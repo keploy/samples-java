@@ -47,7 +47,7 @@ Verify the version:
 keploy --version
 ```
 
-Expected output:
+Expected output (`Keploy 3.13.1` or later):
 
 ```text
 Keploy 3.13.1
@@ -129,6 +129,10 @@ npm install
 Install Playwright's Chromium browser once if you have not run Playwright on this machine before:
 
 ```bash
+# Linux (installs system browser dependencies too)
+npx playwright install --with-deps chromium
+
+# macOS
 npx playwright install chromium
 ```
 
@@ -156,7 +160,10 @@ Expected output (~10s):
 ** Angular Live Development Server is listening on localhost:4200, open your browser on http://localhost:4200/ **
 ```
 
-> **Note:** `src/tsconfig.app.json` temporarily sets `"skipLibCheck": true` while `@keploy/capture-sdk@3.5.0` ships a `.d.ts` fix in `3.5.1`. In Chrome DevTools you may also see one non-fatal `KUI_E_BODY_WORKER_UNAVAILABLE` warning in Angular 16 — capture safely falls back to main-thread redaction for payloads up to 64 KiB.
+> **Notes:**
+> - `src/tsconfig.app.json` temporarily sets `"skipLibCheck": true` while `@keploy/capture-sdk@3.5.0` ships a `.d.ts` fix in `3.5.1`.
+> - `src/keploy.ts` temporarily skips capture when `navigator.webdriver` is `true` so `keploy ui run` (`3.13.1`) does not reject the SDK's own `POST /ui/v1/ingest` calls during replay; for automated/CI capture-health checks, set `window.__KEPLOY_ALLOW_WEBDRIVER__ = true` before boot (this guard will be removed once the replay-runtime ingest-ignore fix ships).
+> - In Chrome DevTools you may see one non-fatal `KUI_E_BODY_WORKER_UNAVAILABLE` warning in Angular 16 — capture safely falls back to main-thread redaction for payloads up to 64 KiB.
 
 ---
 
@@ -183,6 +190,7 @@ Expected output (~10s):
    keploy ui status --app <app-id>
    ```
    Wait until `keploy ui status` reports `FLOWS_READY` with runnable journeys (~10–15 seconds).
+   > **Current plan note:** On the current journey planner (until the planner selection update ships), recording these 3 sessions selects 2 runnable journeys (**Add Owner** and **Vets / Pet Types / Specialties**) in `keploy ui run`.
 
 ---
 
