@@ -17,8 +17,9 @@
  */
 
 // Start Keploy UI capture before bootstrapping Angular so early boot-time
-// API calls are recorded; `.then(boot, boot)` guarantees Angular still
-// bootstraps immediately if capture is off, declined, or fails to start.
+// API calls are recorded; `captureReady` handles its own errors so Angular
+// still bootstraps once capture initialization settles (off, declined, or
+// failed).
 import { captureReady } from './keploy';
 import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
 import { enableProdMode } from '@angular/core';

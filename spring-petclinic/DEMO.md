@@ -19,7 +19,7 @@ Verify these tools before starting:
 | Maven | 3.8+ (only if not using Docker) | `mvn -v` |
 | Docker | Docker Desktop 4.25+ or Docker Engine (optional, for Postgres) | `docker --version` |
 | Google Chrome / Chromium | Recent stable (disable Do Not Track / Global Privacy Control for recording) | — |
-| Playwright Chromium | Installed once via `npx playwright install chromium` after `npm install` (`@playwright/test` is included in `devDependencies`) | `npx --no-install playwright --version` |
+| Playwright Chromium | Installed once via `npx playwright install chromium` (macOS) or `npx playwright install --with-deps chromium` (Linux) after `npm install` (`@playwright/test` is included in `devDependencies`) | `npx --no-install playwright --version` |
 
 > **macOS note:** Install JDK 17, Maven, and Node 20 with Homebrew if needed (Homebrew's `openjdk@17` is keg-only, so add it to `PATH`; macOS commands below follow BSD syntax and were verified on Linux):
 > ```bash
@@ -162,7 +162,7 @@ Expected output (~10s):
 
 > **Notes:**
 > - `src/tsconfig.app.json` temporarily sets `"skipLibCheck": true` while `@keploy/capture-sdk@3.5.0` ships a `.d.ts` fix in `3.5.1`.
-> - `src/keploy.ts` temporarily skips capture when `navigator.webdriver` is `true` so `keploy ui run` (`3.13.1`) does not reject the SDK's own `POST /ui/v1/ingest` calls during replay; for automated/CI capture-health checks, set `window.__KEPLOY_ALLOW_WEBDRIVER__ = true` before boot (this guard will be removed once the replay-runtime ingest-ignore fix ships).
+> - `src/keploy.ts` temporarily skips capture when `navigator.webdriver` is `true` until the fix ships so `keploy ui run` does not reject the SDK's own `POST /ui/v1/ingest` calls during replay; for automated/CI capture-health checks, set `window.__KEPLOY_ALLOW_WEBDRIVER__ = true` before boot (remove the guard once `keploy ui run` passes with it deleted).
 > - In Chrome DevTools you may see one non-fatal `KUI_E_BODY_WORKER_UNAVAILABLE` warning in Angular 16 — capture safely falls back to main-thread redaction for payloads up to 64 KiB.
 
 ---

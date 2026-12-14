@@ -117,7 +117,7 @@ curl -s http://localhost:9966/petclinic/api/owners | head -c 200
 ## Instructions for Starting Using Binary + PostgreSQL <a name="binary-guide"></a>
 
 Prerequisites:
-1. Node.js 20 LTS
+1. Node.js 20.19+ or 22.12+ (LTS)
 2. OpenJDK 17
 3. Maven 3.8+
 4. Docker (for PostgreSQL)
