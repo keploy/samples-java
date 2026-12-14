@@ -175,7 +175,7 @@ Expected output (~10s):
 4. Wait ~5 seconds for the final `POST /ui/v1/ingest` (`200`) batch to flush, then **complete each session immediately** so flow extraction runs right away (instead of waiting for the 30-minute idle timeout):
    ```bash
    curl -sS -X POST "https://api.keploy.io/ui/v1/sessions/<session-id>/complete" \
-     -H "X-Keploy-Ingest-Key: kep_YOUR_INGEST_KEY"
+     -H "X-API-Key: kep_YOUR_INGEST_KEY"
    ```
 5. Check extraction and journey plan readiness from your terminal (or refresh Keploy Console → **UI Testing → UI Flows**):
    ```bash
