@@ -42,3 +42,7 @@ testem.log
 .DS_Store
 Thumbs.db
 *.iml
+
+# Keploy UI test artifacts
+/.keploy-ui-tests
+/.keploy-ui-results

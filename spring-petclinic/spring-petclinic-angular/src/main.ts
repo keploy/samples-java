@@ -16,8 +16,8 @@
  *
  */
 
-// import './polyfills.ts';
-
+// Start Keploy UI capture before bootstrapping Angular so early requests are recorded.
+import { captureReady } from './keploy';
 import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
 import { enableProdMode } from '@angular/core';
 import { environment } from './environments/environment';
@@ -27,5 +27,9 @@ if (environment.production) {
   enableProdMode();
 }
 
-platformBrowserDynamic().bootstrapModule(AppModule)
-  .catch(err => console.log(err));
+const boot = () =>
+  platformBrowserDynamic()
+    .bootstrapModule(AppModule)
+    .catch(err => console.log(err));
+
+captureReady.then(boot, boot);

@@ -1,110 +1,207 @@
-## Introduction
+# Spring PetClinic (Angular + Spring Boot REST)
 
-This is a petclinic app where you can record testcases and mocks by interacting with the UI, and then test them using Keploy.
-This project has two parts - the frontend and backend, since Keploy is a backend testing platform, we need to start the backend part of the project using Keploy and run the frontend as it is.
+This sample application pairs an Angular 16 frontend (`spring-petclinic-angular`) with a Spring Boot 3 REST backend (`spring-petclinic-rest`). You can use it with Keploy for both **UI Capture & Replay** ([Keploy UI Capture docs](https://keploy.io/docs/ui-capture/)) and **API record & replay** testing.
 
-First, you need to install Keploy. For that you can use the command below:
+For a complete, copy-paste live walkthrough (macOS and Linux), see [DEMO.md](./DEMO.md).
 
+## Install Keploy
+
+Install the Keploy CLI (supports both API and UI testing):
+
+```bash
+curl -sSL https://keploy.io/install.sh | bash
 ```
-source /dev/stdin <<<"$(curl -fsSL https://raw.githubusercontent.com/keploy/keploy/main/keploy.sh || echo 'echo Keploy installer download failed >&2; return 1')"
+
+Verify the installation:
+
+```bash
+keploy version
 ```
 
-## Setup the frontend
+---
 
-```
+## Setup the Frontend (`spring-petclinic-angular`)
+
+Prerequisites:
+- Node.js 20 LTS (or Node 18+) and npm
+
+```bash
 git clone https://github.com/keploy/samples-java.git
 cd samples-java/spring-petclinic/spring-petclinic-angular
-npm uninstall -g angular-cli @angular/cli
-npm cache clean
-npm install -g @angular/cli@latest
-npm install --save-dev @angular/cli@latest
-npm i
+npm install
 ```
 
-## Start the frontend
+### Enable Keploy UI Capture (optional)
 
+`@keploy/capture-sdk` is already wired in [`src/keploy.ts`](./spring-petclinic-angular/src/keploy.ts) and loaded before Angular bootstraps in [`src/main.ts`](./spring-petclinic-angular/src/main.ts). By default `KEPLOY_INGEST_KEY` is empty so the app runs normally without sending recordings.
+
+To record real user sessions into Keploy:
+
+1. Create an ingest key in the Keploy Console under **UI Testing → UI Flows → Create ingest key** (see [Install the Keploy capture SDK](https://keploy.io/docs/ui-capture/install-sdk/)).
+2. Set `KEPLOY_INGEST_KEY` (and `KEPLOY_INGEST_ENDPOINT` if self-hosted) in `src/environments/environment.ts`:
+
+```ts
+export const environment = {
+  production: false,
+  REST_API_URL: 'http://localhost:9966/petclinic/api/',
+  KEPLOY_INGEST_ENDPOINT: 'https://api.keploy.io/ui/v1/ingest',
+  KEPLOY_INGEST_KEY: 'kep_YOUR_INGEST_KEY'
+};
 ```
+
+### Start or Build the Frontend
+
+Start the dev server on `http://localhost:4200`:
+
+```bash
 npm run start
 ```
 
-Now it's time to setup the backend of our application. Let's move to the backend directory and get started.
+Or run a production build:
 
-```
-cd samples-java/spring-petclinic/spring-petclinic-rest
-```
-
-You can start the backend using Keploy in 2 ways:
-- [Using Keploy's binary](#binary-guide)
-- [Using Keploy's docker image](#docker-guide)
-
-# Instructions For Starting Using Binary <a name="binary-guide"></a>
-
-Prerequisites For Binary:
-1. Node 20.11.0 LTS
-2. OpenJDK 17.0.9
-3. MVN version 3.6.3
-
-## Setup the backend
-
-You need to update the postgresql properties, go to
-`spring-petclinic/spring-petclinic-rest/src/main/resources/application-postgresql.properties`
-and change
-
-```
-spring.datasource.url=jdbc:postgresql://mypostgres:5432/petclinic
+```bash
+npx ng build --configuration production
 ```
 
-to
+### Replay Recorded UI Journeys with Keploy
 
-```
-spring.datasource.url=jdbc:postgresql://localhost:5432/petclinic
-```
-and then build the jar using:
+Once you have recorded sessions and generated a journey plan in the Keploy Console, replay those journeys against your local Angular server with no backend required:
 
-```
-mvn clean install -Dmaven.test.skip=true
+```bash
+keploy ui run --app <app-id> --base-url http://localhost:4200
 ```
 
-## Spin up the database
+---
 
-```
-docker run -e POSTGRES_USER=petclinic -e POSTGRES_PASSWORD=petclinic -e POSTGRES_DB=petclinic -p 5432:5432 --name mypostgres postgres:15.2
-```
+## Setup the Backend (`spring-petclinic-rest`)
 
-## Recording the testcases with Keploy
+Move to the backend directory:
 
-```
-keploy record -c "java -jar target/spring-petclinic-rest-3.0.2.jar"
-```
-Now you can start interacting with the UI and Keploy will automatically create the testcases and mocks for it in a folder named 'keploy'.
-
-## Running the testcases using Keploy
-
-```
-keploy test -c "java -jar target/spring-petclinic-rest-3.0.2.jar" --delay 20
+```bash
+cd ../spring-petclinic-rest
 ```
 
-🎉 Hooray! You've made it to the end of the binary section! 🎉
+You can start the backend in three ways:
+1. [Zero-DB Quick Start (HSQLDB, auto-seeded)](#zero-db-quick-start-hsqldb) — fastest way to run locally (no Docker or Postgres required)
+2. [Binary + PostgreSQL](#binary-guide) — run the JAR locally against a PostgreSQL container
+3. [Docker Compose](#docker-guide) — build and start both backend and PostgreSQL in one command
 
-Next we move on to the instructions to start the application using docker.
+---
 
-# Instructions For Starting Using Docker <a name="docker-guide"></a>
+## Zero-DB Quick Start (HSQLDB) <a name="zero-db-quick-start-hsqldb"></a>
 
-Prerequisites For Docker:
-1.  Docker Desktop 4.25.2 and above
+Prerequisites:
+- OpenJDK 17
+- Maven 3.8+ (or the included `./mvnw` wrapper)
 
-Here we just need to change the command used to start the application.
+Build the JAR once:
 
+```bash
+mvn clean package -Dmaven.test.skip=true
 ```
+
+Start with the in-memory `hsqldb` profile (automatically seeded with 10 owners, 6 veterinarians, and 6 pet types):
+
+```bash
+java -jar target/spring-petclinic-rest-3.0.2.jar --spring.profiles.active=hsqldb,spring-data-jpa
+```
+
+Verify the API is seeded:
+
+```bash
+curl -s http://localhost:9966/petclinic/api/owners | head -c 200
+```
+
+---
+
+## Instructions for Starting Using Binary + PostgreSQL <a name="binary-guide"></a>
+
+Prerequisites:
+1. Node.js 20 LTS
+2. OpenJDK 17
+3. Maven 3.8+
+4. Docker (for PostgreSQL)
+
+### 1. Build the JAR
+
+```bash
+mvn clean package -Dmaven.test.skip=true
+```
+
+### 2. Spin up PostgreSQL
+
+```bash
+docker run -d \
+  -e POSTGRES_USER=petclinic \
+  -e POSTGRES_PASSWORD=petclinic \
+  -e POSTGRES_DB=petclinic \
+  -p 5432:5432 \
+  --name mypostgres \
+  postgres:15.2
+```
+
+### 3. Start the Backend (seeded)
+
+Pass `SPRING_DATASOURCE_URL` for localhost and activate the `seed` profile to initialize the schema and load the 10 owners, 6 veterinarians, and 6 pet types automatically:
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/petclinic \
+java -jar target/spring-petclinic-rest-3.0.2.jar \
+  --spring.profiles.active=postgresql,spring-data-jpa,seed
+```
+
+### 4. Record and Replay API Test Cases with Keploy
+
+Record traffic while interacting with the UI:
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/petclinic \
+keploy record -c "java -jar target/spring-petclinic-rest-3.0.2.jar --spring.profiles.active=postgresql,spring-data-jpa,seed"
+```
+
+Keploy saves recorded test cases and database mocks under `./keploy/`.
+
+Replay recorded test cases (PostgreSQL can even be stopped):
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/petclinic \
+keploy test -c "java -jar target/spring-petclinic-rest-3.0.2.jar --spring.profiles.active=postgresql,spring-data-jpa,seed" --delay 20
+```
+
+---
+
+## Instructions for Starting Using Docker Compose <a name="docker-guide"></a>
+
+Prerequisites:
+- Docker Desktop (or Docker Engine with the Compose plugin)
+
+`docker-compose.yaml` defines its own `keploy-network` bridge network, waits for PostgreSQL health, and activates the `seed` profile automatically — no manual `docker network create` or SQL import is required.
+
+Start both the backend (`http://localhost:9966/petclinic`) and PostgreSQL:
+
+```bash
+docker compose up --build
+```
+
+To record and replay with Keploy using Docker Compose:
+
+```bash
 keploy record -c "docker compose up" --containerName javaApp --buildDelay 100s
 ```
 
-## Running the testcases using Keploy
-
-```
+```bash
 keploy test -c "docker compose up" --containerName javaApp --buildDelay 50s --delay 20
 ```
-Here `delay` is the time it takes for your application to get started, after which Keploy will start running the testcases. If your application takes longer than 10s to get started, you can change the `delay` accordingly.
-`buildDelay` is the time that it takes for the image to get built. This is useful when you are building the docker image from your docker compose file itself.
 
-Hope this helps you out, if you still have any questions, reach out to us on our [Slack](https://keploy.io/slack)
+- `--delay` is how long Keploy waits for the application to accept requests before running tests.
+- `--buildDelay` is how long Keploy waits for the container image build to complete.
+
+Stop and clean up containers:
+
+```bash
+docker compose down -v
+```
+
+---
+
+Need help? Check the [Keploy UI Capture documentation](https://keploy.io/docs/ui-capture/) or reach out on [Slack](https://keploy.io/slack).
