@@ -5,6 +5,15 @@ async function startCapture(): Promise<void> {
   const endpoint = environment.KEPLOY_INGEST_ENDPOINT;
   const apiKey = environment.KEPLOY_INGEST_KEY;
 
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.webdriver &&
+    !(window as unknown as { __KEPLOY_ALLOW_WEBDRIVER__?: boolean })
+      .__KEPLOY_ALLOW_WEBDRIVER__
+  ) {
+    return;
+  }
+
   if (!endpoint || !apiKey) {
     console.info(
       '[petclinic] Keploy UI capture is off: set KEPLOY_INGEST_ENDPOINT and KEPLOY_INGEST_KEY in src/environments/environment.ts'
