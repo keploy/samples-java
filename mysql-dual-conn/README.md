@@ -24,7 +24,7 @@ See `QueryController` for the full list.
 
 ```bash
 git clone https://github.com/keploy/samples-java.git && cd samples-java/mysql-dual-conn
-docker compose up -d        # two MySQL 8.0 instances (schema seeded from init.sql)
+docker compose up -d        # one MySQL 8.0 instance on :3306; both datasources connect to it with different schemas/users (seeded from init.sql)
 mvn spring-boot:run         # app on http://localhost:8080
 ```
 
@@ -34,7 +34,8 @@ at your MySQL instances if you are not using the compose services.
 ## Record and replay with Keploy
 
 ```bash
-# Terminal 1: record (app + both MySQL instances must be up)
+# Stop the standalone app from the Run step first (same port 8080), then:
+# Terminal 1: record (MySQL must be up)
 sudo keploy record -c "mvn spring-boot:run"
 
 # Terminal 2: drive both pools while recording
@@ -42,7 +43,8 @@ curl http://localhost:8080/api/query-both
 curl http://localhost:8080/api/oms
 curl http://localhost:8080/api/camunda
 
-# Stop the databases, then replay offline:
+# Ctrl+C in the recording terminal to stop recording. Stop the
+# databases, then replay offline:
 sudo keploy test -c "mvn spring-boot:run" --delay 10
 ```
 

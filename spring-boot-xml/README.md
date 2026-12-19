@@ -6,8 +6,9 @@ A Spring Boot REST API that serves XML (`application/xml`) responses:
 classes.
 
 The application itself lives in [`naive-spring-boot/`](naive-spring-boot/),
-which has its own README (run instructions, endpoints, and the expected
-XML for each route) — start there:
+which has its own README (run instructions and the expected XML for
+`/api/user`; `/api/users` and `/api/people` follow the same shape) —
+start there:
 
 ```bash
 git clone https://github.com/keploy/samples-java.git && cd samples-java/spring-boot-xml/naive-spring-boot
@@ -19,10 +20,11 @@ curl -H "Accept: application/xml" http://localhost:8080/api/user
 ## Record and replay with Keploy
 
 ```bash
+# Stop the standalone app from the Run step first (same port 8080), then:
 sudo keploy record -c "mvn spring-boot:run"
 # drive the XML endpoints while recording:
 curl -H "Accept: application/xml" http://localhost:8080/api/users
-
+# Ctrl+C in the recording terminal to stop recording, then:
 sudo keploy test -c "mvn spring-boot:run" --delay 10
 ```
 
