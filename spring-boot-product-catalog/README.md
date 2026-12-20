@@ -80,7 +80,9 @@ The API is now on `http://localhost:8080`. Tear down later with `docker compose 
 | `DELETE` | `/api/products/{id}`          | Delete a product                                   | `204` / `404`  |
 
 A product has `name` (required, ≤120 chars), `description` (optional, ≤1000 chars),
-`price` (required, > 0), `stockQuantity` (required, ≥ 0), and `category`. Validation
+`price` (required, > 0, at most 10 digits before the decimal point and 2 after it, so
+`1.230` is rejected too), `stockQuantity` (required, ≥ 0), and `category` (optional,
+≤255 characters). Validation
 failures return `400` with a structured `fieldErrors` map, which is what produces the
 recorded 400 traffic.
 
